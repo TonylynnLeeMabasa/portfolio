@@ -169,3 +169,5 @@ dialog { width:min(560px,94vw); }
 .small { font-size:.8rem; margin:0; }
 .cards .card .links { margin-top:.5rem; }
 .summary-p { margin:0 0 1rem; }
+
+#owner-skills { max-height:280px; overflow-y:auto; }

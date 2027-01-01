@@ -1,4 +1,4 @@
-﻿import { firebaseConfig, isConfigured, ownerEmail } from "./firebase-config.js";
+import { firebaseConfig, isConfigured, ownerEmail } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
 const expEl = $("experience-list");
@@ -34,7 +34,7 @@ if (!isConfigured) {
   const base = "https://www.gstatic.com/firebasejs/10.12.2";
   const { initializeApp } = await import(`${base}/firebase-app.js`);
   const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`${base}/firebase-auth.js`);
-  const { getFirestore, collection, getDocs, getDoc, setDoc, deleteDoc, doc, query, orderBy, where, serverTimestamp } =
+  const { getFirestore, collection, getDocs, getDoc, setDoc, deleteDoc, doc, query, orderBy, where, serverTimestamp, writeBatch } =
     await import(`${base}/firebase-firestore.js`);
 
   const app = initializeApp(firebaseConfig);
@@ -100,6 +100,7 @@ if (!isConfigured) {
   /* ---------- Public: experience ---------- */
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const fmtMonth = (ym) => {
+    if (/^\d{4}$/.test(ym || "")) return ym; // year only (seeded default)
     if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return "";
     const [y, m] = ym.split("-");
     return `${MONTHS[+m - 1]} ${y}`;
@@ -223,7 +224,10 @@ if (!isConfigured) {
     const owner = !!user && user.email === ownerEmail;
     $("pin-form").hidden = owner;
     $("owner-panel").hidden = !owner;
-    if (owner) loadOwnerDocs();
+    if (owner) {
+      loadOwnerDocs();
+      seedDefaults();
+    }
   });
 
   $("pin-form").addEventListener("submit", async (e) => {
@@ -456,6 +460,72 @@ if (!isConfigured) {
     }
   });
 
+  /* ---------- One-time move of the built-in content into the database ---------- */
+  let seedFlags = {};
+  async function loadFlags() {
+    try {
+      const s = await getDoc(doc(db, "profile", "seed"));
+      seedFlags = s.exists() ? s.data() : {};
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  const flagsReady = loadFlags();
+  let seeding = false;
+
+  async function seedDefaults() {
+    if (seeding) return;
+    seeding = true;
+    try {
+      await flagsReady;
+      if (seedFlags.skills && seedFlags.education) return;
+      const batch = writeBatch(db);
+      const flags = { ...seedFlags };
+      if (!seedFlags.skills) {
+        const groups = window.defaultSkillGroups || [];
+        groups.forEach((g, ci) =>
+          g[1].forEach((s, si) =>
+            batch.set(doc(collection(db, "skills")), {
+              name: s[0],
+              category: g[0],
+              icon: s[1],
+              order: ci * 100 + si,
+              createdAt: serverTimestamp(),
+            })
+          )
+        );
+        flags.skills = true;
+      }
+      if (!seedFlags.education) {
+        const existing = await getDocs(collection(db, "education"));
+        if (existing.empty) {
+          batch.set(doc(collection(db, "education")), {
+            school: "Richfield Graduate Institute of Technology (Pty) Ltd",
+            degree: "BSc",
+            field: "Information Technology",
+            current: false,
+            start: "2024",
+            end: "2026",
+            grade: "",
+            activities: "",
+            description: "",
+            createdAt: serverTimestamp(),
+          });
+        }
+        flags.education = true;
+      }
+      batch.set(doc(db, "profile", "seed"), flags);
+      await batch.commit();
+      seedFlags = flags;
+      loadSkills();
+      loadEducation();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      seeding = false;
+    }
+  }
+
   /* ---------- Education ---------- */
   const eduEl = $("education-list");
   const eduFallback = eduEl.innerHTML;
@@ -464,8 +534,10 @@ if (!isConfigured) {
 
   async function loadEducation() {
     try {
+      await flagsReady;
       const snap = await getDocs(collection(db, "education"));
       eduCache = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byRecent);
+      const emptyHtml = seedFlags.education ? `<p class="muted">No education added yet.</p>` : eduFallback;
       eduEl.innerHTML = eduCache.length
         ? eduCache
             .map((x) => {
@@ -481,7 +553,7 @@ if (!isConfigured) {
               </article>`;
             })
             .join("")
-        : eduFallback;
+        : emptyHtml;
       $("owner-edu").innerHTML = eduCache.length
         ? eduCache
             .map(
@@ -552,7 +624,7 @@ if (!isConfigured) {
       f.description.value = item.description || "";
       syncEndFor(eduForm);
       $("edu-cancel").hidden = false;
-      say("Editing. Save when done.");
+      say(/^\d{4}$/.test(item.start || "") ? "Pick the exact start and end months, then save." : "Editing. Save when done.");
       eduForm.scrollIntoView({ block: "start" });
     } else if (confirm("Delete this education entry?")) {
       try {
@@ -667,46 +739,53 @@ if (!isConfigured) {
     }
   });
 
-  /* ---------- Skills added by the owner ---------- */
+  /* ---------- Skills (all editable once saved to the database) ---------- */
   let skillCache = [];
+  const skillForm = $("skill-form");
+  const skillOrder = (s) => (typeof s.order === "number" ? s.order : (s.createdAt?.seconds || Number.MAX_SAFE_INTEGER / 1000) * 1000);
 
   async function loadSkills() {
     try {
+      await flagsReady;
       const snap = await getDocs(collection(db, "skills"));
-      skillCache = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
-      const cats = window.renderSkills ? window.renderSkills(skillCache) : [];
+      skillCache = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => skillOrder(a) - skillOrder(b));
+      const cats = window.renderSkills ? window.renderSkills(skillCache, !seedFlags.skills) : [];
       $("category-options").innerHTML = cats.map((c) => `<option value="${esc(c)}"></option>`).join("");
       $("owner-skills").innerHTML = skillCache.length
         ? skillCache
             .map(
-              (s) => `<li><span>${esc(s.name)} <em class="vis public">${esc(s.category)}</em></span>
-                <button class="link" type="button" data-id="${s.id}">Delete</button></li>`
+              (s) => `<li><span>${esc(s.name)} <em class="vis public">${esc(s.category)}</em></span><span>
+                <button class="link" type="button" data-act="edit" data-id="${s.id}">Edit</button>
+                <button class="link" type="button" data-act="delete" data-id="${s.id}">Delete</button></span></li>`
             )
             .join("")
-        : `<li class="muted">No extra skills yet.</li>`;
+        : `<li class="muted">No skills yet.</li>`;
     } catch (err) {
       console.error(err);
     }
   }
 
-  $("skill-form").addEventListener("submit", async (e) => {
+  const resetSkillForm = () => {
+    skillForm.reset();
+    skillForm.elements.id.value = "";
+    $("skill-cancel").hidden = true;
+  };
+  $("skill-cancel").addEventListener("click", resetSkillForm);
+
+  skillForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const f = e.target.elements;
+    const f = skillForm.elements;
     const name = f.name.value.trim();
     const category = f.category.value.trim();
     if (!name || !category) return say("Add a skill name and a category.");
+    const data = { name, category, icon: f.icon.value.trim().toLowerCase() };
     say("Saving…");
     try {
-      await setDoc(doc(collection(db, "skills")), {
-        name,
-        category,
-        icon: f.icon.value.trim().toLowerCase(),
-        createdAt: serverTimestamp(),
-      });
-      e.target.reset();
-      say("Skill added.");
+      const id = f.id.value;
+      if (id) await setDoc(doc(db, "skills", id), data, { merge: true });
+      else await setDoc(doc(collection(db, "skills")), { ...data, order: Date.now(), createdAt: serverTimestamp() });
+      resetSkillForm();
+      say("Saved.");
       loadSkills();
     } catch (err) {
       console.error(err);
@@ -715,14 +794,27 @@ if (!isConfigured) {
   });
 
   $("owner-skills").addEventListener("click", async (e) => {
-    const b = e.target.closest("button[data-id]");
-    if (!b || !confirm("Delete this skill?")) return;
-    try {
-      await deleteDoc(doc(db, "skills", b.dataset.id));
-      loadSkills();
-    } catch (err) {
-      console.error(err);
-      say("Delete failed: " + (err.code || err.message));
+    const b = e.target.closest("button[data-act]");
+    const item = b && skillCache.find((x) => x.id === b.dataset.id);
+    if (!item) return;
+    if (b.dataset.act === "edit") {
+      const f = skillForm.elements;
+      f.id.value = item.id;
+      f.name.value = item.name || "";
+      f.category.value = item.category || "";
+      f.icon.value = item.icon || "";
+      $("skill-cancel").hidden = false;
+      say("Editing. Save when done.");
+      skillForm.scrollIntoView({ block: "start" });
+    } else if (confirm("Delete this skill?")) {
+      try {
+        await deleteDoc(doc(db, "skills", item.id));
+        if (skillForm.elements.id.value === item.id) resetSkillForm();
+        loadSkills();
+      } catch (err) {
+        console.error(err);
+        say("Delete failed: " + (err.code || err.message));
+      }
     }
   });
 

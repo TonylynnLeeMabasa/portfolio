@@ -61,9 +61,10 @@
   }
 
   // extra: [{name, category, icon}] added by the owner. Returns the category names.
-  function renderSkills(extra) {
+  function renderSkills(extra, useBase) {
     extra = extra || [];
-    var groups = base.map(function (g) { return { name: g[0], items: g[1].map(function (s) { return { label: s[0], icon: s[1] }; }) }; });
+    if (useBase === undefined) useBase = true;
+    var groups = (useBase ? base : []).map(function (g) { return { name: g[0], items: g[1].map(function (s) { return { label: s[0], icon: s[1] }; }) }; });
 
     extra.forEach(function (x) {
       var key = String(x.category || "Other").trim().toLowerCase();
@@ -75,7 +76,7 @@
       g.items.push({ label: x.name, icon: x.icon });
     });
 
-    root.innerHTML = "";
+    root.innerHTML = groups.length ? "" : '<p class="muted">No skills added yet.</p>';
     groups.forEach(function (g) {
       var wrap = document.createElement("div");
       wrap.className = "skill-group";
@@ -92,6 +93,7 @@
   }
 
   window.renderSkills = renderSkills;
+  window.defaultSkillGroups = base;
   renderSkills([]);
   document.getElementById("year").textContent = new Date().getFullYear();
 })();

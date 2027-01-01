@@ -268,6 +268,7 @@
 
       <div id="tab-skills" hidden>
         <form id="skill-form" class="dlg-form">
+          <input type="hidden" name="id" />
           <label>Skill name *
             <input name="name" placeholder="Ex: Docker" required maxlength="60" />
           </label>
@@ -279,9 +280,12 @@
             <input name="icon" placeholder="Ex: docker, mongodb, angular" maxlength="40" />
           </label>
           <p class="muted small">Logos come from the Devicon set (devicon.dev). Leave blank or use a name that doesn't exist and the skill gets a letter badge.</p>
-          <button class="btn" type="submit">Add skill</button>
+          <div>
+            <button class="btn" type="submit">Save skill</button>
+            <button id="skill-cancel" class="link" type="button" hidden>Cancel edit</button>
+          </div>
         </form>
-        <h4>Skills you added</h4>
+        <h4>All skills</h4>
         <ul id="owner-skills" class="docs"></ul>
       </div>
 
