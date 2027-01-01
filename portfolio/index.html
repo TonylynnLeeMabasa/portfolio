@@ -38,21 +38,26 @@
 
     <section id="about">
       <h2>Summary</h2>
-      <p>
-        BSc Information Technology graduate from <strong>Richfield Graduate Institute of Technology (Pty) Ltd</strong>.
-        I completed the three-year programme in 2026 (2024 to 2026).
-        I enjoy creating clean, responsive, and user-friendly digital solutions and I'm passionate about
-        using technology to solve real-world problems.
-      </p>
-      <p>
-        I work across the full stack, from databases and back-end services to the interfaces people use,
-        and I'm comfortable working in agile teams.
-      </p>
+      <div id="summary-text">
+        <p>
+          BSc Information Technology graduate from <strong>Richfield Graduate Institute of Technology (Pty) Ltd</strong>.
+          I completed the three-year programme in 2026 (2024 to 2026).
+          I enjoy creating clean, responsive, and user-friendly digital solutions and I'm passionate about
+          using technology to solve real-world problems.
+        </p>
+        <p>
+          I work across the full stack, from databases and back-end services to the interfaces people use,
+          and I'm comfortable working in agile teams.
+        </p>
+      </div>
       <h3>Education</h3>
-      <p>
-        <strong>BSc Information Technology</strong><br />
-        Richfield Graduate Institute of Technology (Pty) Ltd · 2024 – 2026
-      </p>
+      <div id="education-list" class="timeline">
+        <article class="entry">
+          <h3>Richfield Graduate Institute of Technology (Pty) Ltd</h3>
+          <p class="company">BSc Information Technology</p>
+          <p class="tags">2024 – 2026</p>
+        </article>
+      </div>
     </section>
 
     <section id="skills">
@@ -67,26 +72,7 @@
 
     <section id="projects">
       <h2>Projects</h2>
-      <div class="cards">
-        <article class="card">
-          <h3>Project One</h3>
-          <p>One or two sentences on what it does, your role, and the result.</p>
-          <p class="tags">React · Spring Boot · PostgreSQL</p>
-          <a href="#">Live</a> · <a href="#">Source</a>
-        </article>
-        <article class="card">
-          <h3>Project Two</h3>
-          <p>One or two sentences on what it does, your role, and the result.</p>
-          <p class="tags">Node.js · MongoDB</p>
-          <a href="#">Live</a> · <a href="#">Source</a>
-        </article>
-        <article class="card">
-          <h3>Project Three</h3>
-          <p>One or two sentences on what it does, your role, and the result.</p>
-          <p class="tags">TypeScript · REST</p>
-          <a href="#">Live</a> · <a href="#">Source</a>
-        </article>
-      </div>
+      <div id="projects-list" class="cards"><p class="muted">Projects coming soon.</p></div>
     </section>
 
     <section id="documents">
@@ -127,6 +113,10 @@
       <div class="tabs" role="tablist">
         <button type="button" class="tab active" data-tab="docs">Documents</button>
         <button type="button" class="tab" data-tab="exp">Experience</button>
+        <button type="button" class="tab" data-tab="edu">Education</button>
+        <button type="button" class="tab" data-tab="proj">Projects</button>
+        <button type="button" class="tab" data-tab="skills">Skills</button>
+        <button type="button" class="tab" data-tab="summary">Summary</button>
       </div>
 
       <div id="tab-docs">
@@ -206,6 +196,102 @@
         </form>
         <h4>Your experience</h4>
         <ul id="owner-exp" class="docs"></ul>
+      </div>
+
+      <div id="tab-edu" hidden>
+        <form id="edu-form" class="dlg-form">
+          <input type="hidden" name="id" />
+          <label>School *
+            <input name="school" placeholder="Ex: University of Johannesburg" required maxlength="120" />
+          </label>
+          <label>Degree
+            <input name="degree" placeholder="Ex: BSc, Diploma, Honours" maxlength="120" />
+          </label>
+          <label>Field of study
+            <input name="field" placeholder="Ex: Information Technology" maxlength="120" />
+          </label>
+          <label class="check">
+            <input type="checkbox" name="current" /> I am currently studying here
+          </label>
+          <div class="row2">
+            <label>Start date *
+              <input type="month" name="start" required />
+            </label>
+            <label>End date (or expected)
+              <input type="month" name="end" />
+            </label>
+          </div>
+          <label>Grade
+            <input name="grade" placeholder="Ex: Distinction" maxlength="60" />
+          </label>
+          <label>Activities and societies
+            <input name="activities" maxlength="300" />
+          </label>
+          <label>Description
+            <textarea name="description" rows="4" maxlength="2000"></textarea>
+          </label>
+          <div>
+            <button class="btn" type="submit">Save education</button>
+            <button id="edu-cancel" class="link" type="button" hidden>Cancel edit</button>
+          </div>
+        </form>
+        <h4>Your education</h4>
+        <ul id="owner-edu" class="docs"></ul>
+      </div>
+
+      <div id="tab-proj" hidden>
+        <form id="proj-form" class="dlg-form">
+          <input type="hidden" name="id" />
+          <label>Project name *
+            <input name="name" required maxlength="100" />
+          </label>
+          <label>Description
+            <textarea name="description" rows="4" maxlength="1000" placeholder="What it does, your role, the result"></textarea>
+          </label>
+          <label>Technologies (separate with commas)
+            <input name="tech" placeholder="React, Spring Boot, PostgreSQL" maxlength="300" />
+          </label>
+          <label>Live URL
+            <input name="liveUrl" type="url" placeholder="https://…" maxlength="300" />
+          </label>
+          <label>Source URL
+            <input name="sourceUrl" type="url" placeholder="https://github.com/…" maxlength="300" />
+          </label>
+          <div>
+            <button class="btn" type="submit">Save project</button>
+            <button id="proj-cancel" class="link" type="button" hidden>Cancel edit</button>
+          </div>
+        </form>
+        <h4>Your projects</h4>
+        <ul id="owner-proj" class="docs"></ul>
+      </div>
+
+      <div id="tab-skills" hidden>
+        <form id="skill-form" class="dlg-form">
+          <label>Skill name *
+            <input name="name" placeholder="Ex: Docker" required maxlength="60" />
+          </label>
+          <label>Category *
+            <input name="category" list="category-options" placeholder="Pick one or type a new category" required maxlength="60" />
+            <datalist id="category-options"></datalist>
+          </label>
+          <label>Logo name (optional)
+            <input name="icon" placeholder="Ex: docker, mongodb, angular" maxlength="40" />
+          </label>
+          <p class="muted small">Logos come from the Devicon set (devicon.dev). Leave blank or use a name that doesn't exist and the skill gets a letter badge.</p>
+          <button class="btn" type="submit">Add skill</button>
+        </form>
+        <h4>Skills you added</h4>
+        <ul id="owner-skills" class="docs"></ul>
+      </div>
+
+      <div id="tab-summary" hidden>
+        <form id="summary-form" class="dlg-form">
+          <label>Summary (leave a blank line between paragraphs)
+            <textarea name="text" rows="10" maxlength="4000"></textarea>
+          </label>
+          <button class="btn" type="submit">Save summary</button>
+        </form>
       </div>
 
       <button id="owner-signout" class="link" type="button">Sign out</button>

@@ -7,7 +7,24 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == "tlmabasa.it@gmail.com";
     }
 
+    // Public content: anyone can read, only the owner can write
     match /experiences/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /education/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /projects/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /skills/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /profile/{id} {
       allow read: if true;
       allow write: if isOwner();
     }

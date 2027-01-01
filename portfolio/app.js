@@ -34,7 +34,7 @@ if (!isConfigured) {
   const base = "https://www.gstatic.com/firebasejs/10.12.2";
   const { initializeApp } = await import(`${base}/firebase-app.js`);
   const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`${base}/firebase-auth.js`);
-  const { getFirestore, collection, getDocs, setDoc, deleteDoc, doc, query, orderBy, where, serverTimestamp } =
+  const { getFirestore, collection, getDocs, getDoc, setDoc, deleteDoc, doc, query, orderBy, where, serverTimestamp } =
     await import(`${base}/firebase-firestore.js`);
 
   const app = initializeApp(firebaseConfig);
@@ -294,11 +294,12 @@ if (!isConfigured) {
   });
 
   /* ---------- Owner: tabs and experience ---------- */
+  const PANES = ["docs", "exp", "edu", "proj", "skills", "summary"];
   document.querySelectorAll(".tab").forEach((t) =>
     t.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
-      $("tab-docs").hidden = t.dataset.tab !== "docs";
-      $("tab-exp").hidden = t.dataset.tab !== "exp";
+      PANES.forEach((p) => ($("tab-" + p).hidden = t.dataset.tab !== p));
+      if (t.dataset.tab === "summary") $("summary-form").elements.text.value = summaryText || summaryFallback;
       say("");
     })
   );
@@ -406,6 +407,329 @@ if (!isConfigured) {
       }
     }
   });
+
+  /* ---------- Shared helpers for the new sections ---------- */
+  const byRecent = (a, b) =>
+    (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(b.start || "").localeCompare(String(a.start || ""));
+  const safeUrl = (u = "") => (/^https?:\/\//i.test(u) ? u : "");
+  const splitList = (s = "") => s.split(",").map((x) => x.trim()).filter(Boolean);
+  const syncEndFor = (form) => {
+    form.elements.end.disabled = form.elements.current.checked;
+    if (form.elements.current.checked) form.elements.end.value = "";
+  };
+
+  /* ---------- Summary ---------- */
+  const summaryEl = $("summary-text");
+  const summaryFallback = Array.from(summaryEl.querySelectorAll("p"))
+    .map((p) => p.textContent.replace(/\s+/g, " ").trim())
+    .join("\n\n");
+  let summaryText = "";
+
+  async function loadSummary() {
+    try {
+      const s = await getDoc(doc(db, "profile", "summary"));
+      summaryText = s.exists() ? String(s.data().text || "") : "";
+      if (summaryText.trim()) {
+        summaryEl.innerHTML = summaryText
+          .split(/\n\s*\n/)
+          .filter((p) => p.trim())
+          .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`)
+          .join("");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  $("summary-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = e.target.elements.text.value.trim();
+    say("Saving…");
+    try {
+      await setDoc(doc(db, "profile", "summary"), { text, updatedAt: serverTimestamp() });
+      say(text ? "Summary saved." : "Summary cleared. The default text will show.");
+      if (!text) summaryEl.innerHTML = summaryFallback.split("\n\n").map((p) => `<p>${esc(p)}</p>`).join("");
+      loadSummary();
+    } catch (err) {
+      console.error(err);
+      say("Save failed: " + (err.code || err.message));
+    }
+  });
+
+  /* ---------- Education ---------- */
+  const eduEl = $("education-list");
+  const eduFallback = eduEl.innerHTML;
+  const eduForm = $("edu-form");
+  let eduCache = [];
+
+  async function loadEducation() {
+    try {
+      const snap = await getDocs(collection(db, "education"));
+      eduCache = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byRecent);
+      eduEl.innerHTML = eduCache.length
+        ? eduCache
+            .map((x) => {
+              const field = [x.degree, x.field].filter(Boolean).map(esc).join(", ");
+              const range = `${fmtMonth(x.start)}${x.current ? " – Present" : x.end ? " – " + fmtMonth(x.end) : ""}`;
+              return `<article class="entry">
+                <h3>${esc(x.school)}</h3>
+                ${field ? `<p class="company">${field}</p>` : ""}
+                <p class="tags">${range}</p>
+                ${x.grade ? `<p class="tags">Grade: ${esc(x.grade)}</p>` : ""}
+                ${x.activities ? `<p class="tags">Activities and societies: ${esc(x.activities)}</p>` : ""}
+                ${x.description ? `<p class="desc">${esc(x.description)}</p>` : ""}
+              </article>`;
+            })
+            .join("")
+        : eduFallback;
+      $("owner-edu").innerHTML = eduCache.length
+        ? eduCache
+            .map(
+              (x) => `<li><span>${esc(x.school)}${x.degree ? " · " + esc(x.degree) : ""}</span><span>
+                <button class="link" type="button" data-act="edit" data-id="${x.id}">Edit</button>
+                <button class="link" type="button" data-act="delete" data-id="${x.id}">Delete</button></span></li>`
+            )
+            .join("")
+        : `<li class="muted">No education saved yet. The default entry shows on the site.</li>`;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  const resetEduForm = () => {
+    eduForm.reset();
+    eduForm.elements.id.value = "";
+    $("edu-cancel").hidden = true;
+    syncEndFor(eduForm);
+  };
+  eduForm.elements.current.addEventListener("change", () => syncEndFor(eduForm));
+  $("edu-cancel").addEventListener("click", resetEduForm);
+
+  eduForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = eduForm.elements;
+    if (!f.current.checked && f.end.value && f.end.value < f.start.value) return say("End date can't be before the start date.");
+    const data = {
+      school: f.school.value.trim(),
+      degree: f.degree.value.trim(),
+      field: f.field.value.trim(),
+      current: f.current.checked,
+      start: f.start.value,
+      end: f.current.checked ? "" : f.end.value,
+      grade: f.grade.value.trim(),
+      activities: f.activities.value.trim(),
+      description: f.description.value.trim(),
+    };
+    say("Saving…");
+    try {
+      const id = f.id.value;
+      if (id) await setDoc(doc(db, "education", id), data, { merge: true });
+      else await setDoc(doc(collection(db, "education")), { ...data, createdAt: serverTimestamp() });
+      resetEduForm();
+      say("Saved.");
+      loadEducation();
+    } catch (err) {
+      console.error(err);
+      say("Save failed: " + (err.code || err.message));
+    }
+  });
+
+  $("owner-edu").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-act]");
+    const item = b && eduCache.find((x) => x.id === b.dataset.id);
+    if (!item) return;
+    if (b.dataset.act === "edit") {
+      const f = eduForm.elements;
+      f.id.value = item.id;
+      f.school.value = item.school || "";
+      f.degree.value = item.degree || "";
+      f.field.value = item.field || "";
+      f.current.checked = !!item.current;
+      f.start.value = item.start || "";
+      f.end.value = item.end || "";
+      f.grade.value = item.grade || "";
+      f.activities.value = item.activities || "";
+      f.description.value = item.description || "";
+      syncEndFor(eduForm);
+      $("edu-cancel").hidden = false;
+      say("Editing. Save when done.");
+      eduForm.scrollIntoView({ block: "start" });
+    } else if (confirm("Delete this education entry?")) {
+      try {
+        await deleteDoc(doc(db, "education", item.id));
+        if (eduForm.elements.id.value === item.id) resetEduForm();
+        loadEducation();
+      } catch (err) {
+        console.error(err);
+        say("Delete failed: " + (err.code || err.message));
+      }
+    }
+  });
+
+  /* ---------- Projects (no limit) ---------- */
+  const projEl = $("projects-list");
+  const projForm = $("proj-form");
+  let projCache = [];
+
+  async function loadProjects() {
+    try {
+      const snap = await getDocs(collection(db, "projects"));
+      const secs = (p) => (p.createdAt && p.createdAt.seconds) || Number.MAX_SAFE_INTEGER;
+      projCache = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => secs(b) - secs(a));
+      projEl.innerHTML = projCache.length
+        ? projCache
+            .map((p) => {
+              const links = [
+                safeUrl(p.liveUrl) ? `<a href="${esc(p.liveUrl)}" target="_blank" rel="noopener">Live</a>` : "",
+                safeUrl(p.sourceUrl) ? `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">Source</a>` : "",
+              ].filter(Boolean);
+              return `<article class="card">
+                <h3>${esc(p.name)}</h3>
+                ${p.description ? `<p>${esc(p.description)}</p>` : ""}
+                ${Array.isArray(p.tech) && p.tech.length ? `<p class="tags">${p.tech.map(esc).join(" · ")}</p>` : ""}
+                ${links.length ? `<p class="links">${links.join(" · ")}</p>` : ""}
+              </article>`;
+            })
+            .join("")
+        : `<p class="muted">Projects coming soon.</p>`;
+      $("owner-proj").innerHTML = projCache.length
+        ? projCache
+            .map(
+              (p) => `<li><span>${esc(p.name)}</span><span>
+                <button class="link" type="button" data-act="edit" data-id="${p.id}">Edit</button>
+                <button class="link" type="button" data-act="delete" data-id="${p.id}">Delete</button></span></li>`
+            )
+            .join("")
+        : `<li class="muted">No projects yet.</li>`;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  const resetProjForm = () => {
+    projForm.reset();
+    projForm.elements.id.value = "";
+    $("proj-cancel").hidden = true;
+  };
+  $("proj-cancel").addEventListener("click", resetProjForm);
+
+  projForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = projForm.elements;
+    const live = f.liveUrl.value.trim();
+    const source = f.sourceUrl.value.trim();
+    if ((live && !safeUrl(live)) || (source && !safeUrl(source))) return say("Links must start with http:// or https://");
+    const data = {
+      name: f.name.value.trim(),
+      description: f.description.value.trim(),
+      tech: splitList(f.tech.value).slice(0, 30),
+      liveUrl: live,
+      sourceUrl: source,
+    };
+    say("Saving…");
+    try {
+      const id = f.id.value;
+      if (id) await setDoc(doc(db, "projects", id), data, { merge: true });
+      else await setDoc(doc(collection(db, "projects")), { ...data, createdAt: serverTimestamp() });
+      resetProjForm();
+      say("Saved.");
+      loadProjects();
+    } catch (err) {
+      console.error(err);
+      say("Save failed: " + (err.code || err.message));
+    }
+  });
+
+  $("owner-proj").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-act]");
+    const item = b && projCache.find((x) => x.id === b.dataset.id);
+    if (!item) return;
+    if (b.dataset.act === "edit") {
+      const f = projForm.elements;
+      f.id.value = item.id;
+      f.name.value = item.name || "";
+      f.description.value = item.description || "";
+      f.tech.value = Array.isArray(item.tech) ? item.tech.join(", ") : "";
+      f.liveUrl.value = item.liveUrl || "";
+      f.sourceUrl.value = item.sourceUrl || "";
+      $("proj-cancel").hidden = false;
+      say("Editing. Save when done.");
+      projForm.scrollIntoView({ block: "start" });
+    } else if (confirm("Delete this project?")) {
+      try {
+        await deleteDoc(doc(db, "projects", item.id));
+        if (projForm.elements.id.value === item.id) resetProjForm();
+        loadProjects();
+      } catch (err) {
+        console.error(err);
+        say("Delete failed: " + (err.code || err.message));
+      }
+    }
+  });
+
+  /* ---------- Skills added by the owner ---------- */
+  let skillCache = [];
+
+  async function loadSkills() {
+    try {
+      const snap = await getDocs(collection(db, "skills"));
+      skillCache = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+      const cats = window.renderSkills ? window.renderSkills(skillCache) : [];
+      $("category-options").innerHTML = cats.map((c) => `<option value="${esc(c)}"></option>`).join("");
+      $("owner-skills").innerHTML = skillCache.length
+        ? skillCache
+            .map(
+              (s) => `<li><span>${esc(s.name)} <em class="vis public">${esc(s.category)}</em></span>
+                <button class="link" type="button" data-id="${s.id}">Delete</button></li>`
+            )
+            .join("")
+        : `<li class="muted">No extra skills yet.</li>`;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  $("skill-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const name = f.name.value.trim();
+    const category = f.category.value.trim();
+    if (!name || !category) return say("Add a skill name and a category.");
+    say("Saving…");
+    try {
+      await setDoc(doc(collection(db, "skills")), {
+        name,
+        category,
+        icon: f.icon.value.trim().toLowerCase(),
+        createdAt: serverTimestamp(),
+      });
+      e.target.reset();
+      say("Skill added.");
+      loadSkills();
+    } catch (err) {
+      console.error(err);
+      say("Save failed: " + (err.code || err.message));
+    }
+  });
+
+  $("owner-skills").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-id]");
+    if (!b || !confirm("Delete this skill?")) return;
+    try {
+      await deleteDoc(doc(db, "skills", b.dataset.id));
+      loadSkills();
+    } catch (err) {
+      console.error(err);
+      say("Delete failed: " + (err.code || err.message));
+    }
+  });
+
+  loadSummary();
+  loadEducation();
+  loadProjects();
+  loadSkills();
 
   async function loadOwnerDocs() {
     const list = $("owner-docs");
