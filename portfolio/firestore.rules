@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Must match ownerEmail in firebase-config.js
+    function isOwner() {
+      return request.auth != null && request.auth.token.email == "tlmabasa.it@gmail.com";
+    }
+
+    match /experiences/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    match /documents/{id} {
+      allow read: if resource.data.visibility == "public" || isOwner();
+      allow write: if isOwner();
+
+      match /chunks/{chunk} {
+        allow read: if isOwner()
+          || get(/databases/$(database)/documents/documents/$(id)).data.visibility == "public";
+        allow write: if isOwner();
+      }
+    }
+  }
+}

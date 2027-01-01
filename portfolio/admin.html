@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Admin | Portfolio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="admin">
+    <h1>Portfolio admin</h1>
+    <p id="status" class="muted"></p>
+
+    <form id="login" class="panel" hidden>
+      <h2>Sign in</h2>
+      <label>Email <input type="email" name="email" required /></label>
+      <label>Password <input type="password" name="password" required /></label>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+
+    <div id="dashboard" hidden>
+      <p class="muted">Documents are managed on the main site with the lock button in the footer.</p>
+      <p><a href="index.html">View site</a> · <button id="logout" class="link">Sign out</button></p>
+
+      <form id="exp-form" class="panel">
+        <h2>Add experience</h2>
+        <label>Job title / role <input name="title" required /></label>
+        <label>Company <input name="company" required /></label>
+        <label>Period <input name="period" placeholder="Jan 2026 – Present" required /></label>
+        <label>Description <textarea name="description" rows="4"></textarea></label>
+        <button class="btn" type="submit">Save experience</button>
+      </form>
+      <ul id="exp-list" class="docs"></ul>
+    </div>
+  </main>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>
+

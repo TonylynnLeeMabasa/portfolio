@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portfolio | Tonylynn Lee Mabasa</title>
+  <meta name="description" content="Full-stack software engineer portfolio of Tonylynn Lee Mabasa." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <a href="#top" class="logo">TLM</a>
+    <nav>
+      <a href="#about">About</a>
+      <a href="#skills">Skills</a>
+      <a href="#experience">Experience</a>
+      <a href="#projects">Projects</a>
+      <a href="#documents">Documents</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">Full-Stack Software Engineer</p>
+        <h1>Tonylynn Lee Mabasa</h1>
+        <p class="lead">I build clean, responsive, user-friendly applications from database to interface.</p>
+        <div class="actions">
+          <a class="btn" href="#projects">View projects</a>
+          <a class="btn ghost" href="#contact">Get in touch</a>
+        </div>
+      </div>
+      <a class="portrait" href="images/tony.jpg" target="_blank" rel="noopener" title="View full-size photo">
+        <img src="images/tony-circle.jpg" alt="Portrait of Tonylynn Lee Mabasa" width="900" height="900" fetchpriority="high" />
+      </a>
+    </section>
+
+    <section id="about">
+      <h2>Summary</h2>
+      <p>
+        BSc Information Technology graduate from <strong>Richfield Graduate Institute of Technology (Pty) Ltd</strong>.
+        I completed the three-year programme in 2026 (2024 to 2026).
+        I enjoy creating clean, responsive, and user-friendly digital solutions and I'm passionate about
+        using technology to solve real-world problems.
+      </p>
+      <p>
+        I work across the full stack, from databases and back-end services to the interfaces people use,
+        and I'm comfortable working in agile teams.
+      </p>
+      <h3>Education</h3>
+      <p>
+        <strong>BSc Information Technology</strong><br />
+        Richfield Graduate Institute of Technology (Pty) Ltd · 2024 – 2026
+      </p>
+    </section>
+
+    <section id="skills">
+      <h2>Skills</h2>
+      <div class="skills" id="skills-grid"></div>
+    </section>
+
+    <section id="experience">
+      <h2>Experience</h2>
+      <div id="experience-list" class="timeline"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section id="projects">
+      <h2>Projects</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>Project One</h3>
+          <p>One or two sentences on what it does, your role, and the result.</p>
+          <p class="tags">React · Spring Boot · PostgreSQL</p>
+          <a href="#">Live</a> · <a href="#">Source</a>
+        </article>
+        <article class="card">
+          <h3>Project Two</h3>
+          <p>One or two sentences on what it does, your role, and the result.</p>
+          <p class="tags">Node.js · MongoDB</p>
+          <a href="#">Live</a> · <a href="#">Source</a>
+        </article>
+        <article class="card">
+          <h3>Project Three</h3>
+          <p>One or two sentences on what it does, your role, and the result.</p>
+          <p class="tags">TypeScript · REST</p>
+          <a href="#">Live</a> · <a href="#">Source</a>
+        </article>
+      </div>
+    </section>
+
+    <section id="documents">
+      <h2>Documents</h2>
+      <div id="documents-list" class="doc-grid"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section id="contact">
+      <h2>Contact</h2>
+      <ul class="contact-list">
+        <li>Email: <a href="mailto:tlmabasa.it@gmail.com">tlmabasa.it@gmail.com</a></li>
+        <li>Phone: <a href="tel:+27659207519">065 920 7519</a> · <a href="tel:+27648232474">064 823 2474</a></li>
+        <li>GitHub: <a href="https://github.com/TonylynnLeeMabasa?tab=repositories" target="_blank" rel="noopener">TonylynnLeeMabasa</a></li>
+        <li>LinkedIn: <a href="https://www.linkedin.com/in/tonylynn-lee-mabasa-0360873b7" target="_blank" rel="noopener">Tonylynn Lee Mabasa</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    © <span id="year"></span> Tonylynn Lee Mabasa
+    <button id="owner-open" class="lock" type="button" aria-label="Owner login" title="Owner login">🔒</button>
+  </footer>
+
+  <dialog id="owner-dialog">
+    <div class="dlg-head">
+      <h3>Owner access</h3>
+      <button id="owner-close" class="lock" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <form id="pin-form" class="dlg-form">
+      <label>PIN
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required />
+      </label>
+      <button class="btn" type="submit">Unlock</button>
+    </form>
+
+    <div id="owner-panel" hidden>
+      <form id="upload-form" class="dlg-form">
+        <label>Display name
+          <input name="name" placeholder="e.g. CV, Academic transcript" required />
+        </label>
+        <label>Who can see it
+          <select name="visibility">
+            <option value="public">Public (shown on the site)</option>
+            <option value="private">Private (only me, after unlocking)</option>
+          </select>
+        </label>
+        <label>File (PDF, Word, JPG or PNG, max 5 MB)
+          <input name="file" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" required />
+        </label>
+        <button class="btn" type="submit">Upload</button>
+      </form>
+      <h4>Your documents</h4>
+      <ul id="owner-docs" class="docs"></ul>
+      <button id="owner-signout" class="link" type="button">Sign out</button>
+    </div>
+
+    <p id="owner-msg" class="muted" role="status"></p>
+  </dialog>
+  <script src="skills.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
