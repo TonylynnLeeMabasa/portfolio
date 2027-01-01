@@ -98,19 +98,68 @@ if (!isConfigured) {
   }
 
   /* ---------- Public: experience ---------- */
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmtMonth = (ym) => {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return "";
+    const [y, m] = ym.split("-");
+    return `${MONTHS[+m - 1]} ${y}`;
+  };
+  const duration = (start, end) => {
+    if (!start) return "";
+    const [sy, sm] = start.split("-").map(Number);
+    let ey, em;
+    if (end) [ey, em] = end.split("-").map(Number);
+    else {
+      const n = new Date();
+      ey = n.getFullYear();
+      em = n.getMonth() + 1;
+    }
+    const total = (ey - sy) * 12 + (em - sm) + 1; // LinkedIn counts both months
+    if (total < 1) return "";
+    const y = Math.floor(total / 12);
+    const m = total % 12;
+    return [y ? `${y} yr${y > 1 ? "s" : ""}` : "", m ? `${m} mo${m > 1 ? "s" : ""}` : ""].filter(Boolean).join(" ");
+  };
+
+  let expCache = [];
+
+  async function fetchExperience() {
+    const snap = await getDocs(collection(db, "experiences"));
+    expCache = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(b.start || "").localeCompare(String(a.start || "")));
+  }
+
+  function renderExperience() {
+    expEl.innerHTML = expCache.length
+      ? expCache
+          .map((e) => {
+            const range = e.start
+              ? `${fmtMonth(e.start)} – ${e.current ? "Present" : fmtMonth(e.end) || "Present"}`
+              : esc(e.period || "");
+            const dur = e.start ? duration(e.start, e.current ? "" : e.end) : "";
+            const where = [e.location, e.locationType].filter(Boolean).map(esc).join(" · ");
+            const skills = Array.isArray(e.skills) && e.skills.length
+              ? `<div class="chips mini">${e.skills.map((s) => `<span>${esc(s)}</span>`).join("")}</div>`
+              : "";
+            return `<article class="entry">
+              <h3>${esc(e.title)}</h3>
+              <p class="company">${esc(e.company)}${e.employmentType ? " · " + esc(e.employmentType) : ""}</p>
+              <p class="tags">${range}${dur ? " · " + dur : ""}</p>
+              ${where ? `<p class="tags">${where}</p>` : ""}
+              ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ""}
+              ${skills}
+            </article>`;
+          })
+          .join("")
+      : `<p class="muted">Nothing added yet.</p>`;
+  }
+
   async function loadExperience() {
     try {
-      const exp = await getDocs(query(collection(db, "experiences"), orderBy("createdAt", "desc")));
-      expEl.innerHTML = exp.empty
-        ? `<p class="muted">Nothing added yet.</p>`
-        : exp.docs
-            .map((d) => {
-              const e = d.data();
-              return `<article class="entry"><h3>${esc(e.title)}</h3>
-                <p class="tags">${esc(e.company)} · ${esc(e.period)}</p>
-                <p>${esc(e.description)}</p></article>`;
-            })
-            .join("");
+      await fetchExperience();
+      renderExperience();
+      renderOwnerExperience();
     } catch (err) {
       console.error(err);
       expEl.innerHTML = `<p class="muted">Could not load experience.</p>`;
@@ -241,6 +290,120 @@ if (!isConfigured) {
     } catch (err) {
       console.error(err);
       say("Upload failed: " + (err.code || err.message));
+    }
+  });
+
+  /* ---------- Owner: tabs and experience ---------- */
+  document.querySelectorAll(".tab").forEach((t) =>
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+      $("tab-docs").hidden = t.dataset.tab !== "docs";
+      $("tab-exp").hidden = t.dataset.tab !== "exp";
+      say("");
+    })
+  );
+
+  const expForm = $("exp-form");
+  const syncEnd = () => {
+    expForm.elements.end.disabled = expForm.elements.current.checked;
+    if (expForm.elements.current.checked) expForm.elements.end.value = "";
+  };
+  expForm.elements.current.addEventListener("change", syncEnd);
+
+  function resetExpForm() {
+    expForm.reset();
+    expForm.elements.id.value = "";
+    $("exp-cancel").hidden = true;
+    syncEnd();
+  }
+  $("exp-cancel").addEventListener("click", resetExpForm);
+
+  function renderOwnerExperience() {
+    const list = $("owner-exp");
+    if (!list) return;
+    list.innerHTML = expCache.length
+      ? expCache
+          .map(
+            (e) => `<li>
+              <span>${esc(e.title)} · ${esc(e.company)}</span>
+              <span>
+                <button class="link" type="button" data-act="edit" data-id="${e.id}">Edit</button>
+                <button class="link" type="button" data-act="delete" data-id="${e.id}">Delete</button>
+              </span>
+            </li>`
+          )
+          .join("")
+      : `<li class="muted">No experience yet.</li>`;
+  }
+
+  expForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = expForm.elements;
+    const current = f.current.checked;
+    if (!current && f.end.value && f.end.value < f.start.value) return say("End date can't be before the start date.");
+    if (!current && !f.end.value) return say("Add an end date, or tick that you currently work in this role.");
+
+    const data = {
+      title: f.title.value.trim(),
+      employmentType: f.employmentType.value,
+      company: f.company.value.trim(),
+      current,
+      start: f.start.value,
+      end: current ? "" : f.end.value,
+      location: f.location.value.trim(),
+      locationType: f.locationType.value,
+      description: f.description.value.trim(),
+      skills: f.skills.value.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 30),
+    };
+    say("Saving…");
+    try {
+      const id = f.id.value;
+      if (id) {
+        await setDoc(doc(db, "experiences", id), data, { merge: true });
+      } else {
+        await setDoc(doc(collection(db, "experiences")), { ...data, createdAt: serverTimestamp() });
+      }
+      resetExpForm();
+      say("Saved.");
+      loadExperience();
+    } catch (err) {
+      console.error(err);
+      say("Save failed: " + (err.code || err.message));
+    }
+  });
+
+  $("owner-exp").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const item = expCache.find((x) => x.id === b.dataset.id);
+    if (!item) return;
+    if (b.dataset.act === "edit") {
+      const f = expForm.elements;
+      f.id.value = item.id;
+      f.title.value = item.title || "";
+      f.employmentType.value = item.employmentType || "";
+      f.company.value = item.company || "";
+      f.current.checked = !!item.current;
+      f.start.value = item.start || "";
+      f.end.value = item.end || "";
+      f.location.value = item.location || "";
+      f.locationType.value = item.locationType || "";
+      f.description.value = item.description || "";
+      f.skills.value = Array.isArray(item.skills) ? item.skills.join(", ") : "";
+      syncEnd();
+      $("exp-cancel").hidden = false;
+      say("Editing. Save when done.");
+      expForm.scrollIntoView({ block: "start" });
+    } else if (b.dataset.act === "delete") {
+      if (!confirm("Delete this experience?")) return;
+      try {
+        await deleteDoc(doc(db, "experiences", item.id));
+        if (expForm.elements.id.value === item.id) resetExpForm();
+        loadExperience();
+      } catch (err) {
+        console.error(err);
+        say("Delete failed: " + (err.code || err.message));
+      }
     }
   });
 

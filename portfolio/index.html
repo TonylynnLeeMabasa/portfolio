@@ -124,6 +124,12 @@
     </form>
 
     <div id="owner-panel" hidden>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="docs">Documents</button>
+        <button type="button" class="tab" data-tab="exp">Experience</button>
+      </div>
+
+      <div id="tab-docs">
       <form id="upload-form" class="dlg-form">
         <label>Display name
           <input name="name" placeholder="e.g. CV, Academic transcript" required />
@@ -141,6 +147,67 @@
       </form>
       <h4>Your documents</h4>
       <ul id="owner-docs" class="docs"></ul>
+      </div>
+
+      <div id="tab-exp" hidden>
+        <form id="exp-form" class="dlg-form">
+          <input type="hidden" name="id" />
+          <label>Title *
+            <input name="title" placeholder="Ex: Software Developer" required maxlength="100" />
+          </label>
+          <label>Employment type
+            <select name="employmentType">
+              <option value="">Please select</option>
+              <option>Full-time</option>
+              <option>Part-time</option>
+              <option>Self-employed</option>
+              <option>Freelance</option>
+              <option>Contract</option>
+              <option>Internship</option>
+              <option>Apprenticeship</option>
+              <option>Seasonal</option>
+            </select>
+          </label>
+          <label>Company or organisation *
+            <input name="company" placeholder="Ex: Acme (Pty) Ltd" required maxlength="100" />
+          </label>
+          <label class="check">
+            <input type="checkbox" name="current" /> I am currently working in this role
+          </label>
+          <div class="row2">
+            <label>Start date *
+              <input type="month" name="start" required />
+            </label>
+            <label>End date
+              <input type="month" name="end" />
+            </label>
+          </div>
+          <label>Location
+            <input name="location" placeholder="Ex: Johannesburg, South Africa" maxlength="100" />
+          </label>
+          <label>Location type
+            <select name="locationType">
+              <option value="">Please select</option>
+              <option>On-site</option>
+              <option>Hybrid</option>
+              <option>Remote</option>
+            </select>
+          </label>
+          <label>Description
+            <textarea name="description" rows="5" maxlength="2000" placeholder="What did you do and achieve?"></textarea>
+          </label>
+          <label>Skills (separate with commas)
+            <input name="skills" placeholder="Java, Spring Boot, Agile" maxlength="300" />
+          </label>
+          <div>
+            <button class="btn" type="submit">Save experience</button>
+            <button id="exp-cancel" class="link" type="button" hidden>Cancel edit</button>
+          </div>
+        </form>
+        <h4>Your experience</h4>
+        <ul id="owner-exp" class="docs"></ul>
+      </div>
+
       <button id="owner-signout" class="link" type="button">Sign out</button>
     </div>
 
